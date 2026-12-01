@@ -1084,5 +1084,100 @@ document.addEventListener("keydown", e => {
 
 </script>
 
+
+  <!-- ===== GALERI SUPABASE ===== -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  /* ===== UBAH 3 BARIS INI PER HALAMAN ===== */
+  const RAK   = 'cowok';   // nama folder di bucket ('' = langsung di root)
+  const LABEL = 'COWOK';   // tulisan di badge
+  const EMOJI = '👦';      // emoji placeholder
+  /* ======================================== */
+
+  const BUCKET = 'foto-kelas';
+  const sb = supabase.createClient(
+    'https://kyipbrhojcplpevyfbmn.supabase.co',
+    'sb_publishable_Vs7AWQc12WbMpl9DseFwSg_Ybe7McbE'
+  );
+
+  const gFoto  = document.getElementById('galeriFoto');
+  const gVideo = document.getElementById('galeriVideo');
+  if (!gFoto || !gVideo) {
+    console.error("Elemen 'galeriFoto' atau 'galeriVideo' tidak ditemukan.");
+    return;
+  }
+
+  const sudah   = new Set();
+  const isFoto  = n => /\.(jpe?g|png|webp|gif)$/i.test(n);
+  const isVideo = n => /\.(mp4|webm|mov)$/i.test(n);
+  const el = id => document.getElementById(id);
+
+  function bukaFoto(url){
+    if (typeof bukaModalFoto === 'function') bukaModalFoto(url);
+    else window.open(url, '_blank');
+  }
+  function bukaVideo(url){
+    if (typeof bukaModalVideo === 'function') bukaModalVideo(url);
+    else window.open(url, '_blank');
+  }
+
+  function hitung(){
+    const f = gFoto.querySelectorAll('.foto-item').length;
+    const v = gVideo.querySelectorAll('.video-item').length;
+    if (el('statFoto'))   el('statFoto').textContent   = String(f).padStart(2,'0');
+    if (el('badgeFoto'))  el('badgeFoto').textContent  = LABEL + ' • ' + f + ' FOTO';
+    if (el('badgeVideo')) el('badgeVideo').textContent = String(v).padStart(2,'0') + ' VIDEO';
+  }
+
+  function tambahFoto(url){
+    const no = gFoto.querySelectorAll('.foto-item').length + 1;
+    const item = document.createElement('div');
+    item.className = 'foto-item';
+    item.onclick = () => bukaFoto(url);
+    item.innerHTML =
+      '<img src="' + url + '" alt="Foto ' + LABEL + '" loading="lazy">' +
+      '<div class="placeholder" style="display:none">' + EMOJI + '</div>' +
+      '<div class="foto-label">MOMEN ' + String(no).padStart(2,'0') + '</div>' +
+      '<div class="zoom-icon">⌕</div>';
+    const img = item.querySelector('img');
+    const ph  = item.querySelector('.placeholder');
+    img.onerror = () => { img.style.display = 'none'; ph.style.display = 'grid'; };
+    gFoto.appendChild(item);
+  }
+
+  function tambahVideo(url){
+    const item = document.createElement('div');
+    item.className = 'video-item';
+    item.onclick = () => bukaVideo(url);
+    item.innerHTML =
+      '<video preload="metadata" muted playsinline loop autoplay>' +
+      '<source src="' + url + '" type="video/mp4"></video>' +
+      '<div class="video-overlay"></div>' +
+      '<div class="video-info"><small>F4 • VIDEO</small>' +
+      '<h3>Momen ' + LABEL + ' F4</h3><p>Klik untuk membuka video</p></div>' +
+      '<div class="play-btn">▶</div>';
+    gVideo.appendChild(item);
+  }
+
+  async function muat(){
+    const { data, error } = await sb.storage.from(BUCKET)
+      .list(RAK, { limit: 100, sortBy: { column: 'created_at', order: 'asc' } });
+    if (error) { console.log('Supabase Error:', error.message); return; }
+
+    data.forEach(f => {
+      if (!f.id || f.name === '.emptyFolderPlaceholder' || sudah.has(f.name)) return;
+      const path = RAK ? RAK + '/' + f.name : f.name;
+      const url  = sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      if (isFoto(f.name))       { tambahFoto(url);  sudah.add(f.name); }
+      else if (isVideo(f.name)) { tambahVideo(url); sudah.add(f.name); }
+    });
+    hitung();
+  }
+
+  muat();
+  setInterval(muat, 30000);
+})();
+</script>
 </body>
 </html>
